@@ -33,7 +33,9 @@ export const INDICADORES = {
   v_bajas_por_causa: "Bajas por causa (bloqueado hasta capturar causa)",
   v_costo_reemplazo: "Costo de reemplazo (bloqueado)",
   v_horas_facturables: "Horas facturables (bloqueado)",
-  v_margen_proyecto: "Margen por proyecto (bloqueado)",
+  v_proyecto_economia: "Por proyecto: consultores, horas estimadas/registradas (y por consultor), ingreso (a cuánto se vendió), costo de personal al mes, costo por hora y margen",
+  v_proyecto_consultor: "Horas por consultor en cada proyecto (estimadas y registradas), sin costos individuales",
+  v_margen_proyecto: "Margen por proyecto: ingreso contra costo de las mismas horas (bloqueado hasta capturar horas y tarifas)",
   v_certificacion_vigencia: "Vigencia de certificaciones (bloqueado)",
   v_matriz_actualizada: "Evaluaciones con menos de 12 meses (bloqueado)",
 };
@@ -147,7 +149,7 @@ const DEF = [
   },
   {
     name: "ver_proyectos",
-    description: "Proyectos con su cliente, fechas, PM y quién está asignado (IDs) vigente.",
+    description: "Proyectos con su cliente, fechas, PM, quién está asignado (IDs) y sus números: consultores, horas (estimadas o registradas, y por consultor), a cuánto se vendió, costo de personal al mes, costo por hora y margen. Lo que no se ha capturado viene en null con su bandera; nunca lo estimes.",
     input_schema: { type: "object", properties: { solo_vigentes: { type: "boolean" } } },
   },
   {
@@ -436,10 +438,22 @@ export function crearHerramientas(db, ctx) {
       const [proys, clientes, asigs] = await Promise.all([
         coleccion(db, "proyectos"), coleccion(db, "clientes"), coleccion(db, "asignaciones"),
       ]);
+      const econ = (await db.collection("indicadores").doc("v_proyecto_economia").get()).data()?.filas ?? [];
+      const porProyecto = Object.fromEntries(econ.map((e) => [e.id_proyecto, e]));
+      const numeros = (e) => (!e ? null : {
+        consultores_asignados: e.consultores_asignados,
+        horas_estimadas_mes: e.horas_estimadas_mes, horas_estimadas_por_consultor: e.horas_estimadas_por_consultor,
+        horas_registradas: e.horas_registradas, horas_facturables: e.horas_facturables, horas_por_consultor: e.horas_por_consultor,
+        vendido: e.ingreso_proyecto, costo_personal_mes: e.costo_personal_mes, consultores_con_costo: e.consultores_con_costo,
+        costo_hora_equipo: e.costo_hora_equipo, margen_pct: e.margen_proyecto_pct,
+        nota: e.horas_registradas == null
+          ? "Horas estimadas = dedicación (100 % por asignación) × 160 h; no hay registro de horas. Vendido y margen requieren tarifa_proyecto y registro_horas."
+          : null,
+      });
       const cli = Object.fromEntries(clientes.map((c) => [c.id_cliente, c.cliente]));
       const lista = proys.map((p) => {
         const a = asigs.filter((x) => x.id_proyecto === p.id_proyecto && x.vigente === 1);
-        return { id_proyecto: p.id_proyecto, proyecto: p.proyecto, cliente: cli[p.id_cliente] ?? p.id_cliente, estatus: p.estatus_proyecto, fecha_inicio: p.fecha_inicio, fecha_fin: p.fecha_fin, pm_otc: p.pm_otc ?? null, asignados_vigentes: a.map((x) => x.id_colaborador) };
+        return { id_proyecto: p.id_proyecto, proyecto: p.proyecto, cliente: cli[p.id_cliente] ?? p.id_cliente, estatus: p.estatus_proyecto, fecha_inicio: p.fecha_inicio, fecha_fin: p.fecha_fin, pm_otc: p.pm_otc ?? null, asignados_vigentes: a.map((x) => x.id_colaborador), numeros: numeros(porProyecto[p.id_proyecto]) };
       }).filter((p) => !solo_vigentes || p.asignados_vigentes.length);
       return { datos: { proyectos: lista }, resumen: `${lista.length} proyectos` };
     },

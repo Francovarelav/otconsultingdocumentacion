@@ -1,0 +1,516 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LEEME · Tablero de RH en Power BI · OT Consulting</title>
+<style>
+  :root { --tinta:#111418; --gris:#5a6270; --linea:#dde1e6; --fondo:#f6f6f3; --azul:#1f4fd8; --azul-claro:#e8eefc;
+          --ok:#127a3e; --ok-claro:#e6f4ec; --alerta:#a35200; --alerta-claro:#fdf1e3; --mal:#b3261e; --mal-claro:#fbeaea; }
+  * { box-sizing:border-box }
+  html { scroll-behavior:smooth }
+  body { margin:0; font:16px/1.6 "Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif; color:var(--tinta); background:var(--fondo) }
+  .marco { display:grid; grid-template-columns:260px 1fr; max-width:1200px; margin:0 auto }
+  nav { position:sticky; top:0; height:100vh; overflow:auto; padding:28px 20px; border-right:1px solid var(--linea) }
+  nav b { display:block; font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--gris); margin-bottom:10px }
+  nav a { display:block; color:var(--tinta); text-decoration:none; padding:5px 8px; border-radius:6px; font-size:14.5px }
+  nav a:hover { background:var(--azul-claro) }
+  nav .progreso { margin-top:18px; font-size:13px; color:var(--gris) }
+  nav .barra { height:6px; background:var(--linea); border-radius:3px; margin-top:6px; overflow:hidden }
+  nav .barra i { display:block; height:100%; width:0; background:var(--ok); transition:width .3s }
+  main { padding:40px 48px 120px; max-width:880px }
+  h1 { font-size:34px; line-height:1.15; letter-spacing:-.02em; margin:0 0 8px }
+  h2 { font-size:24px; letter-spacing:-.01em; margin:56px 0 6px; padding-top:12px; border-top:2px solid var(--tinta) }
+  h2 .num { display:inline-block; min-width:38px; color:var(--azul) }
+  h3 { font-size:18px; margin:28px 0 6px }
+  h2.intro { font-size:18px; margin:28px 0 6px; padding-top:0; border-top:0; letter-spacing:0 }
+  p, li { max-width:72ch }
+  .sub { color:var(--gris); font-size:17px; margin:0 0 24px }
+  .tiempo { display:inline-block; font-size:13px; color:var(--gris); border:1px solid var(--linea); border-radius:99px; padding:2px 10px; margin-left:8px; vertical-align:middle; font-weight:normal; letter-spacing:0 }
+  .caja { border-radius:10px; padding:14px 18px; margin:16px 0; border:1px solid }
+  .caja.info { background:var(--azul-claro); border-color:#c9d6f7 }
+  .caja.ok { background:var(--ok-claro); border-color:#bfe0cc }
+  .caja.alerta { background:var(--alerta-claro); border-color:#f1d2ad }
+  .caja.mal { background:var(--mal-claro); border-color:#f0c4c1 }
+  .caja > :first-child { margin-top:0 } .caja > :last-child { margin-bottom:0 }
+  ol.pasos { counter-reset:p; list-style:none; padding:0; margin:12px 0 }
+  ol.pasos > li { counter-increment:p; position:relative; padding:10px 0 10px 76px; border-bottom:1px solid var(--linea) }
+  ol.pasos > li::before { content:counter(p); position:absolute; left:40px; top:10px; width:26px; height:26px; border-radius:50%;
+                          background:var(--tinta); color:#fff; font-size:13px; font-weight:600; display:grid; place-items:center }
+  ol.pasos > li input[type=checkbox] { position:absolute; left:4px; top:12px; width:20px; height:20px; accent-color:var(--ok); cursor:pointer }
+  ol.pasos > li.hecho { color:var(--gris) }
+  ol.pasos > li.hecho::before { background:var(--ok) }
+  kbd, .menu { font:600 13.5px "Segoe UI", system-ui, sans-serif; background:#fff; border:1px solid #c8cdd4; border-bottom-width:2px; border-radius:5px; padding:2px 8px; white-space:nowrap }
+  .en { color:var(--gris); font-size:13px }
+  code { font:14px Consolas, "SF Mono", Menlo, monospace; background:#eceee9; padding:2px 6px; border-radius:4px }
+  .copiable { position:relative; margin:10px 0 }
+  .copiable pre { margin:0; background:#16191d; color:#e9ecef; padding:14px 16px; border-radius:8px; overflow:auto; font:13.5px/1.5 Consolas, "SF Mono", Menlo, monospace }
+  .copiable button { position:absolute; top:8px; right:8px; font:600 12px "Segoe UI", sans-serif; border:0; border-radius:5px; padding:4px 10px; cursor:pointer; background:#fff; color:var(--tinta) }
+  .dato { display:inline-flex; align-items:center; gap:6px; background:#fff; border:1px solid var(--linea); border-radius:6px; padding:4px 4px 4px 10px; font:600 14px Consolas, Menlo, monospace }
+  .dato button { font:600 11px "Segoe UI", sans-serif; border:0; border-radius:4px; padding:3px 8px; background:var(--tinta); color:#fff; cursor:pointer }
+  table { border-collapse:collapse; width:100%; margin:12px 0; font-size:14.5px; background:#fff }
+  th, td { text-align:left; vertical-align:top; padding:8px 10px; border:1px solid var(--linea) }
+  th { background:#eef0ec; font-weight:600 }
+  td.n { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap }
+  .pagina { background:#fff; border:1px solid var(--linea); border-radius:10px; padding:16px 20px; margin:14px 0 }
+  .pagina h3 { margin:0 0 4px; font-size:17px }
+  .pagina .preg { color:var(--gris); margin:0 0 10px }
+  .pagina ul { margin:0; padding-left:20px } .pagina li { margin:4px 0 }
+  .campo { font:13px Consolas, Menlo, monospace; background:var(--azul-claro); color:#173a9e; padding:1px 6px; border-radius:4px; white-space:nowrap }
+  .medida { font:600 13px "Segoe UI", sans-serif; background:#fff4d6; color:#6b4a00; padding:1px 7px; border-radius:4px; white-space:nowrap }
+  footer { margin-top:64px; color:var(--gris); font-size:13px }
+  @media (max-width:900px) { .marco { grid-template-columns:1fr } nav { position:static; height:auto; border-right:0; border-bottom:1px solid var(--linea) } main { padding:28px 20px 80px } }
+  @media print { nav { display:none } .marco { display:block } .copiable button, .dato button { display:none } h2 { break-before:page } }
+</style>
+</head>
+<body>
+<div class="marco">
+<nav>
+  <b>Contenido</b>
+  <a href="#inicio">Antes de empezar</a>
+  <a href="#p1">1 · Instalar programas</a>
+  <a href="#p2">2 · Cargar la base</a>
+  <a href="#p3">3 · Conectar Power BI</a>
+  <a href="#p4">4 · Revisar relaciones</a>
+  <a href="#p5">5 · Pegar las medidas</a>
+  <a href="#p6">6 · Power Query</a>
+  <a href="#p7">7 · Armar los dashboards</a>
+  <a href="#p8">8 · La historia</a>
+  <a href="#p9">9 · Publicar y entregar</a>
+  <a href="#p10">10 · Conclusiones</a>
+  <a href="#p11">11 · Limpiar la compu</a>
+  <a href="#fallas">Si algo falla</a>
+  <div class="progreso"><span id="txtprog">0 de 0 pasos</span><div class="barra"><i id="barprog"></i></div></div>
+</nav>
+
+<main>
+<h1 id="inicio">Tablero de RH en Power BI</h1>
+<p class="sub">Reto OT Consulting · Recursos Humanos · Instructivo para hacerlo en una compu con Windows, paso por paso.</p>
+
+<div class="caja info">
+  <p><b>Cómo usar esta guía.</b> Ve en orden y marca la casilla de cada paso al terminarlo; se guarda sola aunque cierres la página.
+  Los nombres de menú van en español y, en gris, en inglés <span class="en">(por si Power BI está en inglés)</span>.
+  Los botones <b>Copiar</b> copian el texto exacto para pegarlo.</p>
+</div>
+
+<h2 class="intro">Qué trae esta carpeta</h2>
+<table>
+  <tr><th>Archivo</th><th>Para qué</th></tr>
+  <tr><td><code>LEEME.html</code></td><td>Esta guía.</td></tr>
+  <tr><td><code>1_base_de_datos\cargar_base.bat</code></td><td>Doble clic y carga todo en SQL Server. Es el paso 2.</td></tr>
+  <tr><td><code>1_base_de_datos\estrella_sqlserver.sql</code></td><td>Las 19 tablas del modelo estrella, con llaves y datos. El <code>.bat</code> lo usa; también se puede abrir en SSMS.</td></tr>
+  <tr><td><code>1_base_de_datos\otros_servidores\</code></td><td>El mismo modelo para MySQL y PostgreSQL, por si el servidor de la materia es de esos.</td></tr>
+  <tr><td><code>1_base_de_datos\borrar_base.bat</code></td><td>Para borrar la base de la compu al terminar (paso 11).</td></tr>
+  <tr><td><code>2_csv_plan_b\</code></td><td>Las mismas 19 tablas en CSV, solo si no se puede instalar SQL Server.</td></tr>
+  <tr><td><code>3_power_bi\medidas.dax</code></td><td>Las 42 medidas DAX para pegar de un jalón (paso 5).</td></tr>
+</table>
+
+<h2 class="intro">Qué pide la actividad y dónde se cumple</h2>
+<table>
+  <tr><th>Lo que pide</th><th>Paso</th></tr>
+  <tr><td>Tablas de dimensiones y hechos en la base del servidor</td><td>2</td></tr>
+  <tr><td>Conectar Power BI a la base</td><td>3</td></tr>
+  <tr><td>Elementos que respondan las preguntas</td><td>5 y 7</td></tr>
+  <tr><td>Dashboards</td><td>7</td></tr>
+  <tr><td>Historia</td><td>8</td></tr>
+  <tr><td>Publicar y entregar el link</td><td>9</td></tr>
+  <tr><td>Conclusiones</td><td>10</td></tr>
+  <tr><td>Explorar Power Query</td><td>6</td></tr>
+</table>
+
+<div class="caja alerta">
+  <p><b>Datos del socio formador.</b> No traen nombres ni datos personales, pero sí sueldos.
+  No los mandes por WhatsApp ni los subas a GitHub. <b>Nunca uses «Publicar en la web»</b>: deja el reporte público en internet.
+  Al terminar borra todo de la compu (paso 11).</p>
+</div>
+
+<p><b>Tiempo total:</b> 2½ a 3½ horas. Instalar ≈ 30 min · base y conexión ≈ 15 min · medidas ≈ 10 min · dashboards ≈ 1½ h · historia y publicar ≈ 30 min.</p>
+
+<!-- ============================================================ 1 -->
+<h2 id="p1"><span class="num">1</span>Instalar programas <span class="tiempo">≈ 30 min</span></h2>
+<p>Hacen falta tres programas, todos gratis. Si la compu ya tiene alguno, sáltalo.</p>
+
+<div class="caja info">
+  <p><b>¿La materia les dio un servidor de base de datos</b> (usuario, contraseña y dirección)? Entonces <b>no</b> instales SQL Server Express
+  (salta el punto 2 de esta lista): usarás el servidor de la materia. Lo demás es igual.</p>
+</div>
+
+<ol class="pasos">
+  <li><input type="checkbox"><b>Power BI Desktop.</b> Ábrelo desde la Microsoft Store (botón Inicio → escribe <i>Microsoft Store</i> → busca <i>Power BI Desktop</i> → <span class="menu">Obtener</span>).
+    También está en <code>https://aka.ms/pbidesktopstore</code>.</li>
+  <li><input type="checkbox"><b>SQL Server Express</b>, el servidor de base de datos.
+    <ul>
+      <li>Ve a <code>https://www.microsoft.com/es-mx/sql-server/sql-server-downloads</code>, busca la edición <b>Express</b> y dale <span class="menu">Descargar ahora</span>.</li>
+      <li>Abre el instalador y elige el tipo <span class="menu">Básica</span> <span class="en">(Basic)</span> → acepta la licencia → <span class="menu">Instalar</span>.</li>
+      <li>Al final muestra una pantalla con el nombre de la instancia: casi siempre es <span class="dato">localhost\SQLEXPRESS<button data-copiar="localhost\SQLEXPRESS">Copiar</button></span>. Anótalo.</li>
+      <li>Si te ofrece «Instalar SSMS», dale clic: es el siguiente programa.</li>
+    </ul></li>
+  <li><input type="checkbox"><b>SSMS</b> (SQL Server Management Studio), para ver las tablas y tomar la captura que pide la actividad. Descarga en <code>https://aka.ms/ssms</code> → instalar con las opciones por omisión.</li>
+  <li><input type="checkbox">Copia <b>toda esta carpeta</b> a la compu, por ejemplo al Escritorio, y descomprímela si viene en <code>.zip</code>. Clic derecho → <span class="menu">Extraer todo</span>. <b>No trabajes dentro del zip.</b></li>
+</ol>
+
+<!-- ============================================================ 2 -->
+<h2 id="p2"><span class="num">2</span>Cargar el modelo estrella en la base <span class="tiempo">≈ 5 min</span></h2>
+<p>Este paso cumple el primer punto de la actividad: «Checar que en tu base de datos del servidor se encuentren las tablas de dimensiones y de hechos».</p>
+
+<h3>Plan A · con el .bat (recomendado)</h3>
+<ol class="pasos">
+  <li><input type="checkbox">Abre la carpeta <code>1_base_de_datos</code> y dale <b>doble clic a <code>cargar_base.bat</code></b>.
+    Si Windows muestra «Windows protegió su PC», dale <span class="menu">Más información</span> → <span class="menu">Ejecutar de todas formas</span>.</li>
+  <li><input type="checkbox">Te hace dos preguntas:
+    <ul>
+      <li><b>Servidor:</b> presiona <kbd>Enter</kbd> si instalaste SQL Server Express. Si usas el de la materia, escribe su dirección.</li>
+      <li><b>Usuario SQL:</b> presiona <kbd>Enter</kbd> para entrar con tu usuario de Windows. Si usas el de la materia, escribe su usuario y luego la contraseña.</li>
+    </ul></li>
+  <li><input type="checkbox">Espera el mensaje <b>LISTO</b>. Deben salir <b>19 tablas</b>, <code>activos_al_corte = 73</code> y <code>en_banca = 43</code>.
+    Si sale un error, ve a <a href="#fallas">Si algo falla</a> o usa el Plan B.</li>
+</ol>
+
+<h3>Plan B · con SSMS (si el .bat no funciona)</h3>
+<ol class="pasos">
+  <li><input type="checkbox">Abre <b>SSMS</b>. En «Nombre del servidor» <span class="en">(Server name)</span> pon <span class="dato">localhost\SQLEXPRESS<button data-copiar="localhost\SQLEXPRESS">Copiar</button></span>.
+    En autenticación deja <i>Autenticación de Windows</i>. Marca <span class="menu">Confiar en el certificado del servidor</span> <span class="en">(Trust server certificate)</span> → <span class="menu">Conectar</span>.</li>
+  <li><input type="checkbox"><span class="menu">Nueva consulta</span> <span class="en">(New Query)</span> → pega esto → <kbd>F5</kbd>:
+    <div class="copiable"><pre>CREATE DATABASE OTC_RH;</pre><button>Copiar</button></div></li>
+  <li><input type="checkbox"><span class="menu">Archivo → Abrir → Archivo</span> <span class="en">(File → Open → File)</span> → elige <code>1_base_de_datos\estrella_sqlserver.sql</code>.</li>
+  <li><input type="checkbox">Arriba a la izquierda hay una lista que dice <i>master</i>: cámbiala a <b>OTC_RH</b>. Luego <span class="menu">Ejecutar</span> <span class="en">(Execute)</span> o <kbd>F5</kbd>.
+    Tarda menos de un minuto. Abajo debe decir «Consulta ejecutada correctamente».</li>
+</ol>
+
+<h3>Comprobar y tomar la captura para la entrega</h3>
+<ol class="pasos">
+  <li><input type="checkbox">En SSMS, en el panel izquierdo: <b>Bases de datos → OTC_RH → Tablas</b>. Clic derecho → <span class="menu">Actualizar</span>. Deben verse 12 tablas <code>dim_…</code> y 7 tablas <code>fact_…</code>.</li>
+  <li><input type="checkbox">Nueva consulta sobre OTC_RH, pega esto y <kbd>F5</kbd>. Toma <b>captura de pantalla</b>: es la evidencia del primer punto.
+    <div class="copiable"><pre>SELECT CASE WHEN t.name LIKE 'dim%' THEN 'Dimensión' ELSE 'Hecho' END AS tipo,
+       t.name AS tabla, SUM(p.rows) AS filas
+FROM sys.tables t
+JOIN sys.partitions p ON p.object_id = t.object_id AND p.index_id IN (0,1)
+GROUP BY t.name
+ORDER BY tipo, t.name;</pre><button>Copiar</button></div></li>
+  <li><input type="checkbox">Opcional, pero se ve muy bien en la entrega: clic derecho en <b>Diagramas de base de datos</b> → <span class="menu">Nuevo diagrama</span> → agrega las 19 tablas.
+    Sale el dibujo de la estrella con sus relaciones. Captura de pantalla.</li>
+</ol>
+
+<!-- ============================================================ 3 -->
+<h2 id="p3"><span class="num">3</span>Conectar Power BI a la base <span class="tiempo">≈ 10 min</span></h2>
+<ol class="pasos">
+  <li><input type="checkbox">Abre Power BI Desktop → <span class="menu">Iniciar sesión</span> (arriba a la derecha) con tu cuenta del Tec <code>A0…@tec.mx</code>. Se ocupa para publicar al final.</li>
+  <li><input type="checkbox"><span class="menu">Inicio → Obtener datos → SQL Server</span> <span class="en">(Home → Get data → SQL Server)</span>.</li>
+  <li><input type="checkbox">Llena así:
+    <table>
+      <tr><td>Servidor <span class="en">(Server)</span></td><td><span class="dato">localhost\SQLEXPRESS<button data-copiar="localhost\SQLEXPRESS">Copiar</button></span> o el de la materia</td></tr>
+      <tr><td>Base de datos <span class="en">(Database)</span></td><td><span class="dato">OTC_RH<button data-copiar="OTC_RH">Copiar</button></span></td></tr>
+      <tr><td>Modo de conectividad</td><td><b>Importar</b> <span class="en">(Import)</span>, no DirectQuery</td></tr>
+    </table>
+    → <span class="menu">Aceptar</span>.</li>
+  <li><input type="checkbox">Credenciales: pestaña <b>Windows</b> → «Usar mis credenciales actuales» → <span class="menu">Conectar</span>. Con el servidor de la materia, pestaña <b>Base de datos</b> con su usuario y contraseña.
+    Si sale un aviso de <i>cifrado</i> o <i>certificado</i>, dale <span class="menu">Aceptar</span>: conecta sin cifrar, que está bien para una base local.</li>
+  <li><input type="checkbox">En el Navegador marca <b>las 19 tablas</b> (todas las <code>dim_…</code> y <code>fact_…</code>) → <span class="menu">Cargar</span> <span class="en">(Load)</span>.
+    No le des «Transformar» todavía; Power Query va en el paso 6.</li>
+  <li><input type="checkbox"><span class="menu">Archivo → Guardar como</span>. Guárdalo en el <b>OneDrive del Tec</b>, no en la compu, como <code>OTC_RH_Tablero.pbix</code>. Ve guardando con <kbd>Ctrl</kbd>+<kbd>S</kbd> seguido.</li>
+</ol>
+
+<!-- ============================================================ 4 -->
+<h2 id="p4"><span class="num">4</span>Revisar las relaciones (vista de modelo) <span class="tiempo">≈ 10 min</span></h2>
+<p>Power BI lee las relaciones que ya vienen en la base. Abre la <b>Vista de modelo</b>: es el tercer icono de la barra izquierda, el de los tres cuadritos unidos.</p>
+
+<div class="caja info"><p><b>Cómo es el modelo.</b> 7 tablas de <b>hechos</b> (lo que se mide) rodeadas de 12 <b>dimensiones</b> (cómo se filtra).
+Las dimensiones nunca se conectan entre sí; todas van hacia los hechos. Eso es lo que hace que sea «estrella».
+Acomoda las <code>fact_</code> al centro y las <code>dim_</code> alrededor: es la captura del modelo para la entrega.</p></div>
+
+<p>Deben existir estas <b>29 relaciones</b>, todas de <b>uno a varios (1:*)</b> desde la dimensión hacia el hecho, con filtro cruzado <b>Único</b> <span class="en">(Single)</span>:</p>
+<table>
+  <tr><th>Hecho</th><th>Se relaciona con</th></tr>
+  <tr><td><code>fact_plantilla_mensual</code></td><td>dim_colaborador · dim_tiempo (id_fecha) · dim_puesto · dim_departamento · dim_ciudad · dim_esquema_nomina</td></tr>
+  <tr><td><code>fact_movimiento</code></td><td>dim_colaborador · dim_tiempo (id_fecha) · dim_causa_baja · dim_puesto · dim_departamento · dim_esquema_nomina</td></tr>
+  <tr><td><code>fact_asignacion</code></td><td>dim_colaborador · dim_proyecto · dim_cliente · dim_puesto · dim_tiempo por <b>id_fecha_inicio (activa)</b> · dim_tiempo por <b>id_fecha_fin (inactiva, línea punteada)</b></td></tr>
+  <tr><td><code>fact_evaluacion_habilidad</code></td><td>dim_colaborador · dim_habilidad · dim_puesto · dim_tiempo (id_fecha_evaluacion)</td></tr>
+  <tr><td><code>fact_equipo</code></td><td>dim_colaborador · dim_marca · dim_puesto · dim_tiempo (id_fecha_inicio)</td></tr>
+  <tr><td><code>fact_expediente</code></td><td>dim_colaborador · dim_documento · dim_departamento</td></tr>
+  <tr><td><code>fact_calidad_datos</code></td><td>Ninguna (es independiente)</td></tr>
+</table>
+
+<ol class="pasos">
+  <li><input type="checkbox">Si falta alguna: arrastra la columna de la dimensión (por ejemplo <code>dim_puesto[id_puesto]</code>) hasta la misma columna del hecho.</li>
+  <li><input type="checkbox">Si Power BI creó una relación <b>entre dos dimensiones</b> (por ejemplo <code>dim_proyecto</code> ↔ <code>dim_cliente</code>), <b>bórrala</b>: clic derecho → <span class="menu">Eliminar</span>.</li>
+  <li><input type="checkbox">Si alguna dice filtro <b>Ambos</b> <span class="en">(Both)</span>: doble clic en la línea → «Dirección del filtro cruzado» = <b>Único</b>.</li>
+  <li><input type="checkbox">En <code>dim_tiempo</code>, selecciona la columna <code>nombre_mes</code> → <span class="menu">Herramientas de columnas → Ordenar por columna → mes</span>. Así los meses salen en orden y no alfabético.</li>
+  <li><input type="checkbox">Captura de pantalla de la vista de modelo.</li>
+</ol>
+
+<!-- ============================================================ 5 -->
+<h2 id="p5"><span class="num">5</span>Pegar las medidas DAX <span class="tiempo">≈ 10 min</span></h2>
+<p>Las medidas son los cálculos del tablero: rotación, % en banca, expertos, etc. Vienen todas en <code>3_power_bi\medidas.dax</code>.</p>
+<ol class="pasos">
+  <li><input type="checkbox">Crea una tabla vacía para guardarlas: <span class="menu">Inicio → Especificar datos</span> <span class="en">(Enter data)</span> → abajo, en Nombre, escribe <span class="dato">_Medidas<button data-copiar="_Medidas">Copiar</button></span> → <span class="menu">Cargar</span>.</li>
+  <li><input type="checkbox">Abre <code>medidas.dax</code> con el Bloc de notas (clic derecho → Abrir con → Bloc de notas) → <kbd>Ctrl</kbd>+<kbd>A</kbd> → <kbd>Ctrl</kbd>+<kbd>C</kbd>.</li>
+  <li><input type="checkbox">En Power BI abre la <b>Vista de consultas DAX</b> <span class="en">(DAX query view)</span>: es el último icono de la barra izquierda. Pega con <kbd>Ctrl</kbd>+<kbd>V</kbd>.</li>
+  <li><input type="checkbox">Arriba aparece el botón <span class="menu">Actualizar el modelo con los cambios</span> <span class="en">(Update model with changes)</span>. Dale clic: crea las 42 medidas en <code>_Medidas</code>.</li>
+  <li><input type="checkbox">Dale <span class="menu">Ejecutar</span> <span class="en">(Run)</span>. Abajo sale una fila de comprobación que debe coincidir con esta tabla:
+    <table>
+      <tr><th>Medida</th><th>Debe dar</th></tr>
+      <tr><td>Activos al corte</td><td class="n">73</td></tr>
+      <tr><td>Rotación 12 meses %</td><td class="n">0.184 (18.4 %)</td></tr>
+      <tr><td>% que salió desde 2024</td><td class="n">0.455 (45.5 %)</td></tr>
+      <tr><td>En banca</td><td class="n">43</td></tr>
+      <tr><td>% en banca</td><td class="n">0.589 (58.9 %)</td></tr>
+      <tr><td>Costo banca mes</td><td class="n">1,912,228.33</td></tr>
+      <tr><td>Habilidades en riesgo</td><td class="n">11</td></tr>
+      <tr><td>Expedientes completos</td><td class="n">1</td></tr>
+      <tr><td>Equipos por recuperar</td><td class="n">9</td></tr>
+    </table>
+    Si todo coincide, el modelo está bien.</li>
+  <li><input type="checkbox">Formato. En la Vista de informe, panel <b>Datos</b> → abre <code>_Medidas</code> → selecciona cada medida → arriba en <span class="menu">Herramientas de medición</span>:
+    <ul>
+      <li>Las que terminan en <b>%</b>: botón <b>%</b> con 1 decimal.</li>
+      <li>Las de <b>Costo</b> y <b>Valor</b>: formato <b>Moneda</b> ($), 0 decimales.</li>
+      <li><b>Nivel promedio</b>: número con 2 decimales.</li>
+    </ul></li>
+  <li><input type="checkbox">En <code>_Medidas</code>, clic derecho en la columna <code>Columna1</code> → <span class="menu">Eliminar</span>. La tabla queda arriba de la lista con icono de calculadora.</li>
+</ol>
+<div class="caja alerta"><p><b>¿No aparece «Actualizar el modelo con los cambios»?</b> Power BI está viejo: actualízalo desde la Microsoft Store.
+Si no se puede, crea cada medida a mano con <span class="menu">Inicio → Nueva medida</span>, copiando de <code>medidas.dax</code> cada bloque sin la palabra <code>MEASURE '_Medidas'</code>.
+Por ejemplo, <code>Activos al corte = CALCULATE ( [Activos al cierre], dim_tiempo[es_corte] = 1 )</code>.</p></div>
+
+<!-- ============================================================ 6 -->
+<h2 id="p6"><span class="num">6</span>Explorar Power Query <span class="tiempo">≈ 20 min</span></h2>
+<p>La actividad pide conocer Power Query, que manipula las consultas al estilo SQL. Estos ejercicios se hacen sobre <b>copias</b> de las tablas para no tocar el modelo.
+Toma captura de cada uno: sirven para la comparación con Python.</p>
+<ol class="pasos">
+  <li><input type="checkbox"><span class="menu">Inicio → Transformar datos</span> <span class="en">(Transform data)</span>. Se abre el editor de Power Query.</li>
+  <li><input type="checkbox"><b>WHERE (Filtrar filas).</b> Clic derecho en <code>fact_movimiento</code> → <span class="menu">Referencia</span> → renombra la copia <code>PQ_bajas</code>.
+    En la columna <code>tipo_movimiento</code>, flechita → deja solo <b>Baja</b>. Es lo mismo que <code>WHERE tipo_movimiento = 'Baja'</code>.</li>
+  <li><input type="checkbox"><b>JOIN (Combinar consultas).</b> Con <code>PQ_bajas</code> seleccionada: <span class="menu">Inicio → Combinar consultas</span> → segunda tabla <code>dim_puesto</code> → clic en <code>id_puesto</code> en ambas → tipo <b>Externa izquierda</b> → Aceptar.
+    Expande la columna nueva (icono ↔) y deja solo <code>puesto</code>. Es un <code>LEFT JOIN</code>.</li>
+  <li><input type="checkbox"><b>GROUP BY (Agrupar por).</b> <span class="menu">Transformar → Agrupar por</span> → agrupar por <code>puesto</code>, columna nueva <code>bajas</code> = <i>Recuento de filas</i>.
+    Sale cuántas bajas hubo por puesto, y 19 de 32 caen en «Sin puesto capturado»: ese es un hallazgo.</li>
+  <li><input type="checkbox"><b>PIVOT (Dinamizar columna).</b> Clic derecho en <code>fact_evaluacion_habilidad</code> → <span class="menu">Referencia</span> → <code>PQ_matriz_ancha</code>.
+    Quita todas las columnas menos <code>id_colaborador</code>, <code>cod_habilidad</code> y <code>nivel_num</code>. Selecciona <code>cod_habilidad</code> → <span class="menu">Transformar → Dinamizar columna</span>, valores = <code>nivel_num</code>, sin agregar.
+    Vuelve a salir la matriz original de 71 columnas. En la Etapa 3 hicimos lo contrario (<code>melt</code> = <span class="menu">Anular dinamización</span>).</li>
+  <li><input type="checkbox"><b>Columna condicional (CASE WHEN).</b> En <code>dim_colaborador</code> (esta sí se queda): <span class="menu">Agregar columna → Columna condicional</span>, nombre <code>situacion</code>:
+    <ul><li>Si <code>estatus</code> es igual a <code>Baja</code> → <code>Baja</code></li>
+        <li>Si no, si <code>en_banca</code> es igual a <code>1</code> → <code>En banca</code></li>
+        <li>Si no, si <code>tiene_asignacion_vigente</code> es igual a <code>1</code> → <code>Asignado</code></li>
+        <li>Si no → <code>Sin dato</code></li></ul>
+    Es un <code>CASE WHEN</code>. Se usa en la página 2.</li>
+  <li><input type="checkbox"><b>El código M.</b> Con cualquier consulta seleccionada: <span class="menu">Inicio → Editor avanzado</span> <span class="en">(Advanced editor)</span>. Es el «código» que Power Query escribe por ti. Captura de pantalla.</li>
+  <li><input type="checkbox">Para que las copias <code>PQ_…</code> no se carguen al modelo: clic derecho en cada una → desmarca <span class="menu">Habilitar carga</span> <span class="en">(Enable load)</span>.
+    Luego <span class="menu">Inicio → Cerrar y aplicar</span>.</li>
+</ol>
+<table>
+  <tr><th>Power Query</th><th>SQL</th><th>Python (pandas, Etapa 3)</th></tr>
+  <tr><td>Filtrar filas</td><td><code>WHERE</code></td><td><code>df[df.col == x]</code></td></tr>
+  <tr><td>Combinar consultas</td><td><code>LEFT JOIN</code></td><td><code>merge(how='left')</code></td></tr>
+  <tr><td>Agrupar por</td><td><code>GROUP BY</code></td><td><code>groupby().size()</code></td></tr>
+  <tr><td>Dinamizar / Anular dinamización</td><td><code>PIVOT</code> / <code>UNPIVOT</code></td><td><code>pivot</code> / <code>melt</code> (método M12)</td></tr>
+  <tr><td>Columna condicional</td><td><code>CASE WHEN</code></td><td><code>np.select</code></td></tr>
+</table>
+
+<!-- ============================================================ 7 -->
+<h2 id="p7"><span class="num">7</span>Armar los dashboards <span class="tiempo">≈ 1½ h</span></h2>
+<p>Son 5 páginas, una por pregunta. Para cada visual: clic en el tipo de visual en el panel <b>Visualizaciones</b>, luego arrastra los campos desde el panel <b>Datos</b>.
+<span class="campo">azul</span> = columna de una tabla · <span class="medida">amarillo</span> = medida de <code>_Medidas</code>.</p>
+
+<div class="caja info"><p><b>Regla de color del proyecto:</b> el gris claro se usa <b>solo</b> para «Sin dato», «No capturada» o «Sin puesto capturado».
+Así quien vea el tablero distingue de un vistazo lo que falta. En cada visual con ese valor:
+<span class="menu">Formato → Columnas/Sectores → Color</span> y ponle gris claro a ese elemento.
+Todo lo demás, en el color principal del tema (<span class="menu">Ver → Temas</span>, elijan uno sobrio).</p></div>
+
+<p>Para agregar páginas: el <b>+</b> abajo, junto a «Página 1». Doble clic en el nombre para renombrarla.</p>
+
+<div class="pagina">
+  <h3>Página 0 · Portada</h3>
+  <p class="preg">Presenta las 3 preguntas y los 4 números que resumen todo.</p>
+  <ul>
+    <li><b>Cuadro de texto</b> (Insertar → Cuadro de texto) con el título «¿Puede RH responder con datos?» y las 3 preguntas:
+      1) ¿Por qué se va la gente y cuánto cuesta? 2) ¿Cuánta de la plantilla genera ingreso? 3) ¿Tenemos el talento para lo que viene?</li>
+    <li><b>4 tarjetas</b> (visual Tarjeta) en fila: <span class="medida">% que salió desde 2024</span> · <span class="medida">% en banca</span> · <span class="medida">Habilidades en riesgo</span> · <span class="medida">Expedientes completos</span>.
+      Debajo de cada una, un cuadro de texto chico: «de los ingresos desde 2024», «de los activos sin asignación», «con 1 experto o ninguno», «de 73 activos».</li>
+    <li>Un cuadro de texto abajo: «Corte: 20 de noviembre de 2026 · 105 colaboradores de plantilla».</li>
+  </ul>
+</div>
+
+<div class="pagina">
+  <h3>Página 1 · Rotación</h3>
+  <p class="preg">P1: ¿Por qué se va la gente y cuánto cuesta?</p>
+  <ul>
+    <li><b>Gráfico de líneas</b>: Eje X <span class="campo">dim_tiempo[anio_mes]</span> · Eje Y <span class="medida">Activos al cierre</span>. Título: «Plantilla activa al cierre de cada mes».</li>
+    <li><b>Gráfico de columnas agrupadas</b>: Eje X <span class="campo">dim_tiempo[anio_mes]</span> · Eje Y <span class="medida">Ingresos del mes</span> y <span class="medida">Bajas del mes</span>. Muestra el pico de 12 bajas en octubre de 2026.</li>
+    <li>A esos dos visuales: panel <b>Filtros</b> → «Filtros de esta página» → arrastra <span class="campo">dim_tiempo[anio]</span> → filtrado avanzado: <b>es mayor o igual que 2024</b>.</li>
+    <li><b>Matriz</b> de cohortes: Filas <span class="campo">dim_colaborador[anio_ingreso]</span> · Valores <span class="medida">Personas</span>, <span class="medida">Salieron</span>, <span class="medida">% que salió</span>.
+      Formato condicional en <i>% que salió</i>: escala de color (clic derecho en el campo → Formato condicional → Color de fondo).</li>
+    <li><b>Gráfico de anillos</b>: Leyenda <span class="campo">dim_causa_baja[causa_baja]</span> · Valores <span class="medida">Bajas totales</span>. Sale 100 % «No capturada», y <b>ese resultado es el hallazgo</b> de la página.</li>
+    <li><b>3 tarjetas</b>: <span class="medida">Rotación 12 meses %</span> · <span class="medida">Bajas sin fecha</span> · <span class="medida">Bajas en el primer año</span>.</li>
+    <li>Cuadro de texto de nota: «Rotación calculada sobre 14 de 32 bajas: las otras 18 no tienen fecha. Ninguna baja tiene causa registrada.»</li>
+  </ul>
+</div>
+
+<div class="pagina">
+  <h3>Página 2 · Utilización</h3>
+  <p class="preg">P2: ¿Cuánta de la plantilla genera ingreso?</p>
+  <ul>
+    <li><b>Medidor</b> (Gauge): Valor <span class="medida">% en banca</span> · Mínimo 0 · Máximo 1.</li>
+    <li><b>Tarjetas</b>: <span class="medida">En banca</span> · <span class="medida">Colaboradores asignados</span> · <span class="medida">Costo banca mes</span> · <span class="medida">Costo nómina mes</span>.</li>
+    <li><b>Gráfico de barras apiladas</b>: Eje Y <span class="campo">dim_puesto[puesto]</span> · Eje X <span class="medida">En banca</span>. Título «¿Quién está en banca?». «Sin puesto capturado» va en gris.</li>
+    <li><b>Gráfico de anillos</b>: Leyenda <span class="campo">dim_colaborador[situacion]</span> (la del paso 6) · Valores <span class="campo">dim_colaborador[id_colaborador]</span> en modo <i>Recuento</i>.
+      Agrega un filtro de visual con <span class="campo">dim_colaborador[es_plantilla]</span> = 1.</li>
+    <li><b>Treemap</b>: Categoría <span class="campo">dim_cliente[cliente]</span> · Valores <span class="medida">Colaboradores asignados</span>. Muestra la concentración en un cliente.</li>
+    <li><b>Gráfico de barras</b>: Eje Y <span class="campo">dim_esquema_nomina[esquema_nomina]</span> · Eje X <span class="medida">Costo nómina mes</span>.</li>
+    <li><b>Tabla</b>: <span class="campo">fact_asignacion[vence_en]</span> y <span class="medida">Asignaciones vigentes</span>.</li>
+    <li>Nota: «Costo de banca sobre 68 de 73 activos con sueldo capturado. Sin horas ni tarifas no se distingue la banca real de una asignación no registrada.»</li>
+  </ul>
+</div>
+
+<div class="pagina">
+  <h3>Página 3 · Talento</h3>
+  <p class="preg">P3: ¿Tenemos el talento para los proyectos que vienen?</p>
+  <ul>
+    <li><b>Tarjetas</b>: <span class="medida">Habilidades en riesgo</span> · <span class="medida">% cobertura matriz</span> · <span class="medida">Evaluaciones sin fecha</span> · <span class="medida">Nivel promedio</span>.</li>
+    <li><b>Gráfico de barras</b>: Eje Y <span class="campo">dim_habilidad[habilidad]</span> · Eje X <span class="medida">Expertos (incluye cero)</span>. Orden ascendente (los tres puntitos del visual → Ordenar eje → ascendente).
+      Formato condicional del color de barra: <i>Reglas</i> → si el valor es ≤ 1, rojo; si no, el color normal.</li>
+    <li><b>Matriz</b>: Filas <span class="campo">dim_habilidad[tecnologia]</span> · Columnas <span class="campo">dim_habilidad[tipo_habilidad]</span> · Valores <span class="medida">Nivel promedio</span>, con escala de color.</li>
+    <li><b>Segmentaciones</b> (Slicer): <span class="campo">dim_habilidad[tecnologia]</span> y <span class="campo">dim_habilidad[tipo_habilidad]</span>.</li>
+    <li>Nota: «Experto = nivel Avanzado o Experto (3–4). 26 activos no tienen matriz y ninguna evaluación tiene fecha.»</li>
+  </ul>
+</div>
+
+<div class="pagina">
+  <h3>Página 4 · Calidad de datos y captura pendiente</h3>
+  <p class="preg">¿Por qué no se pueden responder del todo las preguntas?</p>
+  <ul>
+    <li><b>Gráfico de barras agrupadas</b>: Eje Y <span class="campo">fact_calidad_datos[tabla]</span> · Eje X <span class="medida">Completitud aparente %</span> y <span class="medida">Completitud real %</span>.
+      Título: «Lo que parecía lleno vs. lo que es válido». La diferencia son los <code>PENDIENTE</code>, ceros y fechas de relleno.</li>
+    <li><b>Gráfico de barras</b>: Eje Y <span class="campo">dim_documento[nombre_documento]</span> · Eje X <span class="medida">% documento entregado</span>. Filtro de visual: <span class="campo">dim_documento[obligatorio]</span> = 1.</li>
+    <li><b>Tarjetas</b>: <span class="medida">Expedientes completos</span> · <span class="medida">Equipos por recuperar</span> · <span class="medida">Valor no recuperado</span> · <span class="medida">Equipos sin costo</span> · <span class="medida">Activos sin puesto</span>.</li>
+    <li><b>Cuadro de texto</b> «Lo que RH tiene que empezar a capturar»: causa de baja · registro de horas · tarifas por proyecto · certificaciones con vencimiento · fecha de evaluación de habilidades.</li>
+  </ul>
+</div>
+
+<ol class="pasos">
+  <li><input type="checkbox">Las 5 páginas armadas.</li>
+  <li><input type="checkbox"><b>Segmentaciones comunes</b>: en la página 1 crea segmentaciones de <span class="campo">dim_departamento[departamento]</span> y <span class="campo">dim_colaborador[cohorte]</span>.
+    Luego <span class="menu">Ver → Sincronizar segmentaciones</span> y márcalas en las páginas 1 y 2.</li>
+  <li><input type="checkbox">Prueba la interacción: clic en una barra de un visual y revisa que los demás se filtren.</li>
+</ol>
+
+<!-- ============================================================ 8 -->
+<h2 id="p8"><span class="num">8</span>La historia <span class="tiempo">≈ 20 min</span></h2>
+<p>Power BI no tiene el «Story» de Tableau. La historia se arma con <b>marcadores</b> (fotos de la vista con sus filtros) y un <b>navegador</b> para recorrerlos en orden.</p>
+<ol class="pasos">
+  <li><input type="checkbox">Abre el panel: <span class="menu">Ver → Marcadores</span> <span class="en">(View → Bookmarks)</span>.</li>
+  <li><input type="checkbox">Crea estos 6 marcadores. Para cada uno, deja la vista como se indica → <span class="menu">Agregar</span> → doble clic para renombrar.
+    <table>
+      <tr><th>#</th><th>Nombre del marcador</th><th>Cómo dejar la vista</th></tr>
+      <tr><td>1</td><td>Tres preguntas sin respuesta</td><td>Página 0, sin filtros</td></tr>
+      <tr><td>2</td><td>Se va casi la mitad</td><td>Página 1 con la segmentación de cohorte en «Desde 2024»</td></tr>
+      <tr><td>3</td><td>Y no sabemos por qué</td><td>Página 1 sin filtro, con clic en «No capturada» en el anillo para resaltarlo</td></tr>
+      <tr><td>4</td><td>6 de cada 10 en banca</td><td>Página 2, sin filtros</td></tr>
+      <tr><td>5</td><td>El talento depende de una persona</td><td>Página 3</td></tr>
+      <tr><td>6</td><td>La causa raíz son los datos</td><td>Página 4</td></tr>
+    </table></li>
+  <li><input type="checkbox">En la Página 0: <span class="menu">Insertar → Botones → Navegador → Navegador de marcadores</span>. Salen 6 botones, uno por marcador, en orden.</li>
+  <li><input type="checkbox">En cada página 1–4: <span class="menu">Insertar → Botones → Navegador → Navegador de páginas</span>, arriba, para moverse entre páginas.</li>
+  <li><input type="checkbox">Prueba en modo lectura: los botones se usan con <kbd>Ctrl</kbd> + clic dentro de Desktop y con clic normal ya publicado.</li>
+</ol>
+<div class="caja ok"><p><b>El hilo de la historia</b> para presentarla: <b>pregunta → lo que muestran los datos → lo que no se puede saber → qué capturar para poder saberlo.</b>
+El mensaje final es que el problema de RH no son las personas sino el diseño de los datos, y que con 5 capturas nuevas las tres preguntas se pueden responder.</p></div>
+
+<!-- ============================================================ 9 -->
+<h2 id="p9"><span class="num">9</span>Publicar y entregar el link <span class="tiempo">≈ 10 min</span></h2>
+<ol class="pasos">
+  <li><input type="checkbox">Guarda (<kbd>Ctrl</kbd>+<kbd>S</kbd>) → <span class="menu">Inicio → Publicar</span> <span class="en">(Publish)</span> → elige <b>Mi área de trabajo</b> (o el área del equipo, si crearon una) → <span class="menu">Seleccionar</span>.</li>
+  <li><input type="checkbox">Cuando diga «Correcto», dale clic a <span class="menu">Abrir … en Power BI</span>. Se abre <code>app.powerbi.com</code> con el reporte.</li>
+  <li><input type="checkbox">Revisa en el navegador que las 5 páginas se vean bien y que los botones de la historia funcionen.</li>
+  <li><input type="checkbox"><b>Dashboard</b> (en el Service se llama «panel»). En el reporte publicado, pasa el mouse sobre una tarjeta → icono de <b>alfiler</b> (Anclar objeto visual) → <span class="menu">Nuevo panel</span>, nombre <span class="dato">Tablero RH OT Consulting<button data-copiar="Tablero RH OT Consulting">Copiar</button></span>.
+    Ancla también las tarjetas clave de cada página al mismo panel.</li>
+  <li><input type="checkbox"><b>Compartir:</b> abre el reporte (o el panel) → <span class="menu">Compartir</span> → escribe el correo del profe y del equipo → <span class="menu">Enviar</span>.
+    O usa <span class="menu">Copiar vínculo</span> con la opción «Personas de su organización».</li>
+  <li><input type="checkbox"><b>Ese link</b> (empieza con <code>https://app.powerbi.com/…</code>) es el que se entrega.</li>
+</ol>
+<div class="caja mal"><p><b>No usar «Archivo → Insertar informe → Publicar en la web (público)».</b> Hace el reporte visible para cualquiera en internet, y los datos son del socio formador.
+Si al compartir pide licencia Pro, revisen con el profe qué licencia da el Tec o si hay un área de trabajo del curso.</p></div>
+
+<!-- ============================================================ 10 -->
+<h2 id="p10"><span class="num">10</span>Conclusiones <span class="tiempo">para la entrega</span></h2>
+<p>La actividad pide «jugar» con los dashboards y sacar conclusiones. Estas salen de los datos; confírmenlas moviendo los filtros:</p>
+<ul>
+  <li><b>Rotación.</b> De 55 personas que entraron desde 2024, ya salieron 25 (45 %). La rotación medible a 12 meses es de 18.4 %, con un pico de 12 bajas en octubre de 2026.
+    Pero solo 14 de 32 bajas tienen fecha y <b>ninguna tiene causa</b>, así que el costo de la rotación no se puede calcular.</li>
+  <li><b>Utilización.</b> 43 de 73 activos (58.9 %) no tienen asignación vigente, unos $1.9 millones al mes en sueldos.
+    Sin registro de horas ni tarifas no se sabe si es banca real o asignaciones que nadie registró.</li>
+  <li><b>Talento.</b> 11 habilidades dependen de una sola persona o de nadie. 26 activos no tienen matriz y ninguna evaluación tiene fecha, así que no se sabe si la matriz está vigente.</li>
+  <li><b>Calidad.</b> Los datos «parecían» 81 % completos, pero solo 54 % eran válidos. Solo 1 de 73 activos tiene expediente completo y hay 9 equipos por recuperar de gente que ya salió.</li>
+  <li><b>Power BI vs. Python vs. Tableau.</b>
+    <ul>
+      <li>Power BI: el modelo con relaciones visuales, DAX para medidas que respetan los filtros, Power Query como ETL sin código y publicación con los permisos del Tec.</li>
+      <li>Python: más control y reproducibilidad (nuestro pipeline de la Etapa 3 con validaciones), pero sin interactividad para el usuario de negocio.</li>
+      <li>Tableau: más fluido para explorar y con «Story» nativo; en Power BI la historia se arma con marcadores.</li>
+    </ul></li>
+</ul>
+
+<!-- ============================================================ 11 -->
+<h2 id="p11"><span class="num">11</span>Limpiar la compu al terminar</h2>
+<ol class="pasos">
+  <li><input type="checkbox">Confirma que el <code>.pbix</code> está en tu <b>OneDrive del Tec</b> y que el reporte abre en <code>app.powerbi.com</code>.</li>
+  <li><input type="checkbox">Doble clic a <code>1_base_de_datos\borrar_base.bat</code> → <kbd>Enter</kbd> → escribe <code>BORRAR</code>. O en SSMS: clic derecho en <b>OTC_RH</b> → Eliminar.</li>
+  <li><input type="checkbox">Borra esta carpeta y el <code>.zip</code> de la compu, y vacía la Papelera.</li>
+  <li><input type="checkbox">Opcional: desinstala SQL Server Express y SSMS desde <span class="menu">Configuración → Aplicaciones</span>.</li>
+</ol>
+
+<!-- ============================================================ fallas -->
+<h2 id="fallas"><span class="num">?</span>Si algo falla</h2>
+<table>
+  <tr><th>Qué pasa</th><th>Qué hacer</th></tr>
+  <tr><td>El <code>.bat</code> dice «No encontré sqlcmd»</td><td>Usa el Plan B con SSMS (paso 2). Es igual de válido.</td></tr>
+  <tr><td>El <code>.bat</code> dice «No me pude conectar»</td><td>Abre SSMS: el nombre exacto del servidor sale en la ventana de conexión. Vuelve a correr el <code>.bat</code> y escríbelo.
+    Si SSMS tampoco conecta: <span class="menu">Inicio → «Servicios»</span> → busca <i>SQL Server (SQLEXPRESS)</i> → clic derecho → <span class="menu">Iniciar</span>.</td></tr>
+  <tr><td>El <code>.bat</code> dice que la carga marcó un error</td><td>Abre <code>resultado_carga.txt</code> en la misma carpeta y lee el mensaje. Lo más fácil: Plan B con SSMS.</td></tr>
+  <tr><td>Los acentos salen raros (Ã©)</td><td>Se cargó con otra codificación. Vuelve a cargar con el <code>.bat</code>, o en SSMS con <span class="menu">Archivo → Abrir</span> (no copiando y pegando el texto).</td></tr>
+  <tr><td>Power BI: «El certificado del servidor no es de confianza» o error de cifrado</td><td>Dale <span class="menu">Aceptar</span> para conectar sin cifrar.
+    Si no da la opción: <span class="menu">Archivo → Opciones y configuración → Configuración de origen de datos</span> → el origen → <span class="menu">Editar permisos</span> → desmarca «Cifrar conexiones».</td></tr>
+  <tr><td>Power BI no encuentra la base <code>OTC_RH</code></td><td>Revisa en SSMS que exista. Si usas el servidor de la materia, usa el nombre de base que les dieron.</td></tr>
+  <tr><td>Las medidas dan errores de «no se encuentra la columna»</td><td>Una tabla quedó con otro nombre (por ejemplo <code>dbo dim_tiempo</code>). En la Vista de datos, doble clic en la tabla y renómbrala exactamente como en la lista del paso 4.</td></tr>
+  <tr><td>Una medida da un número distinto al de la tabla del paso 5</td><td>Falta una relación o quedó al revés. Repasa la lista del paso 4.</td></tr>
+  <tr><td>No se puede instalar SQL Server en la compu</td><td>Plan C: <span class="menu">Obtener datos → Texto/CSV</span> para cada archivo de <code>2_csv_plan_b</code>. Luego crea a mano las relaciones del paso 4.
+    Sirve para el tablero, pero no cumple «conectar a la base del servidor»: avísenle al profe.</td></tr>
+  <tr><td>El servidor de la materia es MySQL o PostgreSQL</td><td>Usa <code>otros_servidores\estrella_mysql.sql</code> o <code>estrella_postgres.sql</code> en su herramienta (MySQL Workbench, pgAdmin).
+    En Power BI: <span class="menu">Obtener datos → Base de datos MySQL / PostgreSQL</span>. Para MySQL, Power BI te pide instalar el conector «MySQL Connector/NET».</td></tr>
+</table>
+
+<footer>Generado con <code>src/modelo_estrella.py</code> sobre el corte del 20 de noviembre de 2026 · Reto OT Consulting · Recursos Humanos.
+El script de SQL Server se probó en SQL Server 2022 Express: 19 tablas, 29 relaciones y las cifras de comprobación del paso 5.</footer>
+</main>
+</div>
+
+<script>
+  // Botones de copiar
+  document.querySelectorAll('.copiable button').forEach(b => b.addEventListener('click', () => {
+    navigator.clipboard.writeText(b.previousElementSibling.innerText).then(() => { b.textContent = '¡Copiado!'; setTimeout(() => b.textContent = 'Copiar', 1400) })
+  }))
+  document.querySelectorAll('[data-copiar]').forEach(b => b.addEventListener('click', () => {
+    navigator.clipboard.writeText(b.dataset.copiar).then(() => { b.textContent = '¡Listo!'; setTimeout(() => b.textContent = 'Copiar', 1400) })
+  }))
+  // Casillas que se guardan
+  const casillas = [...document.querySelectorAll('ol.pasos > li > input[type=checkbox]')]
+  const clave = 'otc-powerbi-pasos'
+  let guardado = {}
+  try { guardado = JSON.parse(localStorage.getItem(clave) || '{}') } catch (e) {}
+  const pintar = () => {
+    const hechos = casillas.filter(c => c.checked).length
+    document.getElementById('txtprog').textContent = hechos + ' de ' + casillas.length + ' pasos'
+    document.getElementById('barprog').style.width = (100 * hechos / casillas.length) + '%'
+  }
+  casillas.forEach((c, i) => {
+    c.checked = !!guardado[i]
+    c.parentElement.classList.toggle('hecho', c.checked)
+    c.addEventListener('change', () => {
+      guardado[i] = c.checked
+      try { localStorage.setItem(clave, JSON.stringify(guardado)) } catch (e) {}
+      c.parentElement.classList.toggle('hecho', c.checked)
+      pintar()
+    })
+  })
+  pintar()
+</script>
+</body>
+</html>

@@ -9,7 +9,7 @@ import {
 const VISTAS = [
   'v_corte', 'v_rotacion_anual', 'v_rotacion_mensual', 'v_cohorte_ingreso', 'v_bajas_por_causa', 'v_antiguedad_activos',
   'v_utilizacion', 'v_banca_por_puesto', 'v_vencimiento_asignacion', 'v_concentracion_cliente', 'v_sobreasignados',
-  'v_costo_por_esquema', 'v_proyecto',
+  'v_costo_por_esquema', 'v_proyecto', 'v_proyecto_economia', 'v_proyecto_consultor',
   'v_cobertura_matriz', 'v_expertos_por_habilidad', 'v_nivel_por_tecnologia',
   'v_expediente_resumen', 'v_expediente_documento', 'v_activos_resumen', 'v_equipo_pendiente_recuperar', 'v_activos_por_marca',
   'v_captura_pendiente', 'v_indicador_bloqueado',
@@ -19,12 +19,13 @@ const BLOQUES = [
   { id: 'rotacion', etiqueta: 'Rotación', palabras: 'bajas rotación cohorte permanencia antigüedad causa salida primer año mensual anual' },
   { id: 'utilizacion', etiqueta: 'Utilización y banca', palabras: 'banca asignación utilización puesto vencimiento cliente concentración sobreasignados proyectos' },
   { id: 'costo', etiqueta: 'Costo', palabras: 'costo nómina sueldo esquema proyecto margen dinero banca' },
+  { id: 'proyectos', etiqueta: 'Proyectos con clientes', palabras: 'proyectos clientes margen horas consultores venta vendió ingreso costo tarifa facturables' },
   { id: 'habilidades', etiqueta: 'Habilidades', palabras: 'habilidades matriz expertos persona clave tecnología nivel evaluación oracle ebs cloud' },
   { id: 'expediente', etiqueta: 'Expediente y activos', palabras: 'expediente documentos contrato regla 5 equipo activos recuperar marca costo laptop' },
   { id: 'calidad', etiqueta: 'Calidad de datos', palabras: 'calidad completitud captura pendiente centinelas columnas faltante' },
   { id: 'bloqueados', etiqueta: 'Bloqueados', palabras: 'bloqueados indicador causa reemplazo horas facturables tarifas margen certificaciones vencimiento fecha evaluación' },
 ]
-const COMPONENTES = { rotacion: Rotacion, utilizacion: Utilizacion, costo: Costo, habilidades: Habilidades, expediente: Expediente, calidad: Calidad, bloqueados: Bloqueados }
+const COMPONENTES = { rotacion: Rotacion, utilizacion: Utilizacion, costo: Costo, proyectos: Proyectos, habilidades: Habilidades, expediente: Expediente, calidad: Calidad, bloqueados: Bloqueados }
 
 export default function Indicadores() {
   const { datos: d, cargando, error } = useIndicadores(VISTAS)
@@ -189,6 +190,100 @@ function Costo({ d }) {
           <Barras datos={proyectos.map((p) => ({ etiqueta: `${p.proyecto} · ${p.cliente}`, valor: p.costo_personal_proyecto, sub: `${num(p.asignaciones_vigentes)} asignaciones vigentes`, rayado: p.asignaciones_con_costo < p.asignaciones_vigentes }))} formato={corto} />
         </Tarjeta>
       </div>
+    </Seccion>
+  )
+}
+
+// ------------------------------------------------------------ proyectos con clientes
+const horas = (v) => (v == null ? '—' : `${num(v)} h`)
+const HorasEstimadas = ({ v }) => (v == null ? <Falta /> : <Falta titulo="Estimado: dedicación (hoy 100 % por asignación) × 160 h al mes. No son horas trabajadas.">{horas(v)}</Falta>)
+
+function Proyectos({ d }) {
+  const lista = filas(d.v_proyecto_economia).filter((p) => p.consultores_asignados > 0 || p.horas_registradas != null)
+  const consultores = filas(d.v_proyecto_consultor)
+  const [abierto, setAbierto] = useState(null)
+  const suma = (k, xs = lista) => xs.reduce((s, p) => s + (Number(p[k]) || 0), 0)
+  const conHoras = lista.filter((p) => p.horas_registradas != null)
+  const conIngreso = lista.filter((p) => p.ingreso_proyecto != null)
+  const conMargen = conIngreso.filter((p) => p.margen_proyecto_pct != null)
+  const ingreso = suma('ingreso_proyecto', conMargen)
+  const margenTotal = conMargen.length ? ((ingreso - suma('costo_horas_registradas', conMargen)) / ingreso) * 100 : null
+  const sel = lista.find((p) => p.id_proyecto === abierto)
+  const equipo = consultores.filter((c) => c.id_proyecto === abierto)
+    .sort((a, b) => (b.horas_registradas ?? b.horas_estimadas_mes ?? 0) - (a.horas_registradas ?? a.horas_estimadas_mes ?? 0))
+
+  return (
+    <Seccion id="proyectos" titulo="Proyectos con clientes" nota="Margen, horas (también por consultor), a cuánto se vendió y cuánto cuesta cada proyecto. Hoy solo el costo es dato real: horas e ingreso se activan cuando RH capture horas por semana y tarifas.">
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+        <Tarjeta className="p-5">
+          <Cifra etiqueta="Cuánto cuesta (personal al mes)" valor={corto(suma('costo_personal_mes'))}
+            detalle={`${num(lista.length)} proyectos con gente asignada`}
+            base={<Base n={suma('consultores_con_costo')} de={suma('consultores_asignados')} que="consultores con sueldo" />} />
+        </Tarjeta>
+        {conHoras.length ? (
+          <Tarjeta className="p-5">
+            <Cifra etiqueta="Horas registradas" valor={horas(suma('horas_registradas', conHoras))}
+              detalle={`${horas(suma('horas_facturables', conHoras))} facturables`}
+              base={<Base n={conHoras.length} de={lista.length} que="proyectos con horas" />} />
+          </Tarjeta>
+        ) : (
+          <Tarjeta className="rayado p-5" hundida>
+            <Cifra etiqueta="Horas al mes (estimadas)" valor={horas(suma('horas_estimadas_mes'))}
+              detalle={`${num(suma('consultores_asignados'))} consultores × dedicación × 160 h. Sin registro de horas todavía.`} />
+          </Tarjeta>
+        )}
+        <Tarjeta className={`p-5 ${conIngreso.length ? '' : 'rayado'}`} hundida={!conIngreso.length}>
+          <Cifra etiqueta="A cuánto se vendió" valor={conIngreso.length ? corto(suma('ingreso_proyecto', conIngreso)) : '—'}
+            detalle={conIngreso.length ? 'Horas facturables × tarifa por hora' : 'Falta la tarifa por hora de cada proyecto y las horas facturables.'}
+            base={conIngreso.length ? <Base n={conIngreso.length} de={lista.length} que="proyectos con tarifa y horas" /> : null} />
+        </Tarjeta>
+        <Tarjeta className={`p-5 ${conMargen.length ? '' : 'rayado'}`} hundida={!conMargen.length}>
+          <Cifra etiqueta="Margen" valor={pct(margenTotal, 1)} resaltar={margenTotal != null && margenTotal < 0}
+            detalle={conMargen.length ? '(vendido − costo de las horas) / vendido' : 'Se calcula con lo vendido y el costo de las mismas horas.'}
+            base={conMargen.length ? <Base n={conMargen.length} de={lista.length} que="proyectos" /> : null} />
+        </Tarjeta>
+      </div>
+
+      <Tarjeta className="p-5">
+        <Rotulo nota="Toca un proyecto para ver sus horas por consultor. Lo rayado es dato que falta o se estimó.">Por proyecto</Rotulo>
+        <Tabla
+          minimo={880}
+          filas={lista}
+          claveFila={(p) => p.id_proyecto}
+          activa={abierto}
+          alClic={(p) => setAbierto(abierto === p.id_proyecto ? null : p.id_proyecto)}
+          columnas={[
+            { titulo: 'Proyecto', celda: (p) => <span>{p.proyecto}<span className="block text-[12px] text-humo">{p.cliente} · {p.id_proyecto}</span></span> },
+            { titulo: 'Consultores', derecha: true, celda: (p) => num(p.consultores_asignados) },
+            { titulo: 'Horas', derecha: true, celda: (p) => (p.horas_registradas != null ? horas(p.horas_registradas) : <HorasEstimadas v={p.horas_estimadas_mes} />) },
+            { titulo: 'Horas por consultor', derecha: true, celda: (p) => (p.horas_por_consultor != null ? horas(p.horas_por_consultor) : <HorasEstimadas v={p.horas_estimadas_por_consultor} />) },
+            { titulo: 'Vendido', derecha: true, celda: (p) => (p.ingreso_proyecto != null ? corto(p.ingreso_proyecto) : <Falta titulo="Falta tarifa por hora y horas facturables">Sin tarifa</Falta>) },
+            { titulo: 'Costo al mes', derecha: true, celda: (p) => (p.costo_personal_mes == null ? <Falta>Sin sueldo</Falta> : p.consultores_con_costo < p.consultores_asignados ? <Falta titulo={`${p.consultores_asignados - p.consultores_con_costo} consultores sin sueldo capturado`}>{corto(p.costo_personal_mes)}</Falta> : corto(p.costo_personal_mes)) },
+            { titulo: 'Costo por hora', derecha: true, celda: (p) => corto(p.costo_hora_equipo) },
+            { titulo: 'Margen', derecha: true, celda: (p) => (p.margen_proyecto_pct != null ? <span className={p.margen_proyecto_pct < 0 ? 'font-semibold text-rojo' : ''}>{pct(p.margen_proyecto_pct, 1)}</span> : <Falta titulo={p.ingreso_proyecto != null ? 'Hay horas de consultores sin sueldo capturado' : 'Falta lo vendido'}>Falta</Falta>) },
+          ]}
+        />
+      </Tarjeta>
+
+      {sel && (
+        <Tarjeta className="p-5">
+          <Rotulo nota={`${sel.cliente} · ${num(sel.consultores_asignados)} consultores. Horas estimadas = dedicación × 160 h al mes hasta que haya registro semanal.`}>
+            Horas por consultor · {sel.proyecto}
+          </Rotulo>
+          <Tabla
+            minimo={640}
+            filas={equipo}
+            claveFila={(c) => c.id_asignacion}
+            columnas={[
+              { titulo: 'Consultor', celda: (c) => <span>{c.nombre || c.id_colaborador}<span className="block text-[12px] text-humo">{c.id_colaborador}{c.puesto ? ` · ${c.puesto}` : ''}</span></span> },
+              { titulo: 'Dedicación', derecha: true, celda: (c) => (c.pct_dedicacion_estimado ? <Falta titulo="Dedicación no capturada: se toma 100 %">{pct(c.pct_costo, 0)}</Falta> : pct(c.pct_costo, 0)) },
+              { titulo: 'Horas al mes (est.)', derecha: true, celda: (c) => <HorasEstimadas v={c.horas_estimadas_mes} /> },
+              { titulo: 'Horas registradas', derecha: true, celda: (c) => (c.horas_registradas != null ? horas(c.horas_registradas) : <Falta>Sin registro</Falta>) },
+              { titulo: 'Facturables', derecha: true, celda: (c) => (c.horas_facturables != null ? horas(c.horas_facturables) : '—') },
+            ]}
+          />
+        </Tarjeta>
+      )}
     </Seccion>
   )
 }

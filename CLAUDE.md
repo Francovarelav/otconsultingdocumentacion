@@ -182,8 +182,14 @@ existe pero está incompleto · No = depende de una tabla M14.
 | `costo_mensual` | Sueldo Total Integrado (nulo si desconocido) | Sí |
 | `costo_hora` | `costo_mensual / 160` | Sí |
 | `costo_personal_proyecto` | `SUMA(costo_mensual × pct_dedicacion)` del proyecto en el mes | Parcial |
-| `ingreso_proyecto` | `SUMA(tarifa_hora × horas_facturables)` | No |
-| `margen_proyecto_pct` | `(ingreso − costo_personal) / ingreso × 100` | No |
+| `ingreso_proyecto` | `SUMA(tarifa_hora × horas_facturables)` = «a cuánto se vendió» | No |
+| `margen_proyecto_pct` | `(ingreso_proyecto − costo_horas_registradas) / ingreso_proyecto × 100`, sobre las mismas horas; nulo si alguna hora no tiene costo_hora | No |
+| `consultores_asignados` | `COUNT(DISTINCT id_colaborador)` con asignación vigente en el proyecto | Sí |
+| `horas_estimadas_mes` | `SUMA(pct_costo / 100 × 160)`: capacidad comprometida, **no** horas trabajadas (va rayado) | Parcial |
+| `horas_estimadas_por_consultor` | `horas_estimadas_mes / consultores_asignados` | Parcial |
+| `horas_registradas` · `horas_por_consultor` | `SUMA(registro_horas.horas)` del proyecto · ÷ consultores con horas | No |
+| `costo_hora_equipo` | `costo_personal_mes / horas_estimadas` de los consultores con sueldo | Parcial |
+| `costo_horas_registradas` | `SUMA(horas_registradas × costo_hora)` por consultor | No |
 | `costo_banca_mes` | `SUMA(costo_mensual)` de los que no tienen asignación vigente | Sí |
 | `costo_nomina_por_esquema` | `SUMA(costo_mensual)` agrupado por esquema | Sí |
 | `inversion_equipo_col` | `SUMA(costo)` de los equipos vigentes del colaborador | Parcial |
@@ -202,6 +208,10 @@ existe pero está incompleto · No = depende de una tabla M14.
 | `indice_completitud` | `celdas válidas / celdas esperadas × 100` por tabla y columna | Sí |
 
 **Balance:** 17 ya calculables · 4 parciales · 6 programados contra tablas M14.
+
+Proyectos con clientes (margen, horas por proyecto y por consultor, vendido, costo): `v_proyecto_economia` y
+`v_proyecto_consultor` en `indicadores.sql`; en el sistema `agentes/` van en Indicadores → «Proyectos con clientes» y en
+`ver_proyectos`. Los costos por persona no se suben a Firestore (`COLUMNAS_PRIVADAS_INDICADOR`).
 
 ---
 
@@ -257,7 +267,9 @@ sobreasignados, activos sin dueño identificado, equipo pendiente de recuperar.
 │   ├── catalogos.py                  # diccionarios de equivalencias
 │   ├── extension.sql                 # tablas M14
 │   ├── indicadores.sql               # vistas de KPI (v_*)
-│   └── exportar_tablero.py           # vistas → tablero/public/datos.json
+│   ├── exportar_tablero.py           # vistas → tablero/public/datos.json
+│   └── modelo_estrella.py            # estrella para Power BI → salida/otc_rh_estrella.db, estrella_csv/, estrella_<dialecto>.sql
+├── powerbi/                          # LEEME.html, .bat de carga, medidas.dax y empaquetar.sh (zip para Windows)
 ├── tablero/                          # React + Vite + Tailwind; lee public/datos.json
 ├── salida/                           # otc_rh.db y CSV (NO versionar)
 └── docs/
@@ -268,7 +280,16 @@ Comandos:
 .venv/bin/python src/acondicionamiento_rh.py      # regenera salida/otc_rh.db; falla si una validación no da cero
 .venv/bin/python src/exportar_tablero.py          # --con-nombres solo para uso interno
 cd tablero && npm run dev
+.venv/bin/python src/modelo_estrella.py --dialecto sqlserver   # o mysql / postgres; falla si no cuadra con el pipeline
 ```
+
+Modelo estrella (actividad de Power BI, guía completa en `docs/etapa4-powerbi.md`):
+7 hechos (`fact_plantilla_mensual`, `fact_movimiento`, `fact_asignacion`, `fact_evaluacion_habilidad`,
+`fact_equipo`, `fact_expediente`, `fact_calidad_datos`) y 12 dimensiones. Las dimensiones no se ligan
+entre sí; cada una trae el miembro «Sin dato» (`SIN`, o `-1` en `dim_tiempo`) en lugar de nulos.
+Power BI Desktop solo corre en Windows: desde la Mac se usa VM, una compu del Tec o un compañero.
+`sh powerbi/empaquetar.sh` arma `~/Downloads/OTC_PowerBI.zip` (LEEME.html + SQL + CSV + medidas) para llevarlo a
+una compu con Windows. El zip lleva datos del socio formador: no se versiona ni se publica.
 
 `.gitignore` cubre `datos/*.xlsx`, `salida/`, `*.db` y `tablero/public/datos.json`.
 Los datos son del socio formador — no suban archivos con datos personales al repo público.
@@ -308,3 +329,5 @@ Sustituyen a las estimadas de las secciones 1 y 2 cuando difieran:
    **causa de baja · registro de horas · tarifas por proyecto · certificaciones con vencimiento ·
    fecha de evaluación de habilidades.**
 5. Escribir las conclusiones de la Etapa 4.
+6. Actividad de Power BI: ~~modelo estrella~~ hecho (`src/modelo_estrella.py`). Falta cargarlo al servidor
+   de la materia, armar el reporte en Desktop (Windows), publicarlo en la cuenta del Tec y entregar el link.

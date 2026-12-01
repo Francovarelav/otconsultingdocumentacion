@@ -1,0 +1,116 @@
+// =====================================================================================
+//  Medidas DAX · Tablero de RH · OT Consulting
+//  Cómo usarlo: Power BI Desktop → Vista de consultas DAX (icono de tabla con "DAX" a la izquierda)
+//  → pega TODO este archivo → botón «Actualizar el modelo con los cambios» (arriba).
+//  Antes debe existir la tabla vacía _Medidas (ver LEEME, paso 5).
+//  El número en cada comentario es el valor que debe dar al corte 2026-11-20.
+// =====================================================================================
+DEFINE
+    // ---------- Base ----------
+    MEASURE '_Medidas'[Fecha de corte] =
+        CALCULATE ( MAX ( dim_tiempo[fecha] ), REMOVEFILTERS ( dim_tiempo ), dim_tiempo[es_corte] = 1 )                       // 20/11/2026
+
+    // ---------- P1 · Rotación y permanencia ----------
+    MEASURE '_Medidas'[Activos al cierre] = SUM ( fact_plantilla_mensual[activo_cierre_mes] )
+    MEASURE '_Medidas'[Activos al corte] = CALCULATE ( [Activos al cierre], dim_tiempo[es_corte] = 1 )                          // 73
+    MEASURE '_Medidas'[Bajas del mes] = SUM ( fact_plantilla_mensual[baja_mes] )
+    MEASURE '_Medidas'[Ingresos del mes] = SUM ( fact_plantilla_mensual[ingreso_mes] )
+    MEASURE '_Medidas'[Plantilla promedio] =
+        DIVIDE ( SUM ( fact_plantilla_mensual[activo_inicio_mes] ) + [Activos al cierre], 2 )
+    MEASURE '_Medidas'[Rotación mensual %] = DIVIDE ( [Bajas del mes], [Plantilla promedio] )                                   // oct-2026: 15.5 %
+    MEASURE '_Medidas'[Rotación 12 meses %] =                                                                                     // 18.4 %
+        VAR fin = MIN ( MAX ( dim_tiempo[fecha] ), [Fecha de corte] )
+        VAR ini = EOMONTH ( fin, -12 )
+        VAR periodo = FILTER ( ALL ( dim_tiempo ), dim_tiempo[fecha] > ini && dim_tiempo[fecha] <= fin )
+        VAR bajas = CALCULATE ( [Bajas del mes], periodo )
+        VAR promedio = CALCULATE ( AVERAGEX ( VALUES ( dim_tiempo[anio_mes] ), [Plantilla promedio] ), periodo )
+        RETURN DIVIDE ( bajas, promedio )
+    MEASURE '_Medidas'[Bajas totales] =
+        CALCULATE ( COUNTROWS ( fact_movimiento ), fact_movimiento[tipo_movimiento] = "Baja" )                                // 32
+    MEASURE '_Medidas'[Bajas sin fecha] = CALCULATE ( [Bajas totales], fact_movimiento[falta_fecha] = 1 )                       // 18
+    MEASURE '_Medidas'[Bajas sin causa] = CALCULATE ( [Bajas totales], dim_causa_baja[id_causa_baja] = "SIN" )                  // 32
+    MEASURE '_Medidas'[Bajas en el primer año] = CALCULATE ( [Bajas totales], fact_movimiento[baja_primer_anio] = 1 )          // 7
+    MEASURE '_Medidas'[Personas] = CALCULATE ( COUNTROWS ( dim_colaborador ), dim_colaborador[es_plantilla] = 1 )             // 105
+    MEASURE '_Medidas'[Salieron] = CALCULATE ( [Personas], dim_colaborador[estatus] = "Baja" )                                  // 32
+    MEASURE '_Medidas'[% que salió] = DIVIDE ( [Salieron], [Personas] )
+    MEASURE '_Medidas'[Ingresos desde 2024] = CALCULATE ( [Personas], dim_colaborador[cohorte] = "Desde 2024" )                // 55
+    MEASURE '_Medidas'[Bajas desde 2024] = CALCULATE ( [Salieron], dim_colaborador[cohorte] = "Desde 2024" )                   // 25
+    MEASURE '_Medidas'[% que salió desde 2024] = DIVIDE ( [Bajas desde 2024], [Ingresos desde 2024] )                          // 45.5 %
+
+    // ---------- P2 · Utilización y costo ----------
+    MEASURE '_Medidas'[En banca] =
+        CALCULATE ( SUM ( fact_plantilla_mensual[en_banca] ), dim_tiempo[es_corte] = 1 )                                       // 43
+    MEASURE '_Medidas'[% en banca] = DIVIDE ( [En banca], [Activos al corte] )                                                  // 58.9 %
+    MEASURE '_Medidas'[Costo nómina mes] =
+        CALCULATE ( SUM ( fact_plantilla_mensual[costo_mensual] ), dim_tiempo[es_corte] = 1 )                                  // $3,836,939
+    MEASURE '_Medidas'[Costo banca mes] =                                                                                         // $1,912,228
+        CALCULATE (
+            SUMX ( fact_plantilla_mensual, fact_plantilla_mensual[costo_mensual] * fact_plantilla_mensual[en_banca] ),
+            dim_tiempo[es_corte] = 1
+        )
+    MEASURE '_Medidas'[Activos con sueldo] =
+        CALCULATE ( COUNT ( fact_plantilla_mensual[costo_mensual] ), dim_tiempo[es_corte] = 1 )                                // 68
+    MEASURE '_Medidas'[Activos sin puesto] = CALCULATE ( [Activos al corte], dim_puesto[id_puesto] = "SIN" )                   // 29
+    MEASURE '_Medidas'[Asignaciones vigentes] =
+        CALCULATE ( COUNTROWS ( fact_asignacion ), fact_asignacion[vigente] = 1 )                                              // 31
+    MEASURE '_Medidas'[Colaboradores asignados] =
+        CALCULATE ( DISTINCTCOUNT ( fact_asignacion[id_colaborador] ), fact_asignacion[vigente] = 1 )                          // 30
+    MEASURE '_Medidas'[Costo personal asignado] =
+        CALCULATE ( SUM ( fact_asignacion[costo_personal_mes] ), fact_asignacion[vigente] = 1 )
+    MEASURE '_Medidas'[Asignaciones que terminan] =
+        CALCULATE ( COUNTROWS ( fact_asignacion ), USERELATIONSHIP ( fact_asignacion[id_fecha_fin], dim_tiempo[id_fecha] ) )
+
+    // ---------- P3 · Talento ----------
+    MEASURE '_Medidas'[Expertos] =
+        CALCULATE (
+            DISTINCTCOUNT ( fact_evaluacion_habilidad[id_colaborador] ),
+            fact_evaluacion_habilidad[es_experto] = 1,
+            fact_evaluacion_habilidad[colaborador_activo] = 1
+        )
+    MEASURE '_Medidas'[Expertos (incluye cero)] = [Expertos] + 0
+    MEASURE '_Medidas'[Habilidades en riesgo] =
+        COUNTROWS ( FILTER ( VALUES ( dim_habilidad[cod_habilidad] ), [Expertos] <= 1 ) )                                     // 11
+    MEASURE '_Medidas'[Activos con matriz] =
+        CALCULATE (
+            DISTINCTCOUNT ( fact_evaluacion_habilidad[id_colaborador] ),
+            fact_evaluacion_habilidad[colaborador_activo] = 1
+        )                                                                                                                         // 47
+    MEASURE '_Medidas'[% cobertura matriz] = DIVIDE ( [Activos con matriz], [Activos al corte] )                               // 64.4 %
+    MEASURE '_Medidas'[Nivel promedio] = AVERAGE ( fact_evaluacion_habilidad[nivel_num] )                                       // 2.02
+    MEASURE '_Medidas'[Evaluaciones sin fecha] =
+        CALCULATE ( COUNTROWS ( fact_evaluacion_habilidad ), fact_evaluacion_habilidad[id_fecha_evaluacion] = -1 )             // 1,529
+
+    // ---------- Cumplimiento, activos y calidad ----------
+    MEASURE '_Medidas'[Expedientes completos] =
+        CALCULATE (
+            COUNTROWS ( dim_colaborador ),
+            dim_colaborador[expediente_completo] = 1,
+            dim_colaborador[estatus] = "Activo",
+            dim_colaborador[es_plantilla] = 1
+        )                                                                                                                         // 1
+    MEASURE '_Medidas'[% documento entregado] =
+        CALCULATE (
+            AVERAGE ( fact_expediente[cumplido] ),
+            fact_expediente[colaborador_activo] = 1,
+            fact_expediente[obligatorio] = 1
+        )                                                                                                                         // 57.8 %
+    MEASURE '_Medidas'[Equipos por recuperar] = SUM ( fact_equipo[pendiente_recuperar] )                                       // 9
+    MEASURE '_Medidas'[Valor no recuperado] =
+        CALCULATE ( SUM ( fact_equipo[costo] ), fact_equipo[pendiente_recuperar] = 1 )                                          // $40,693
+    MEASURE '_Medidas'[Equipos sin costo] = SUM ( fact_equipo[falta_costo] )                                                    // 70
+    MEASURE '_Medidas'[Completitud aparente %] = AVERAGE ( fact_calidad_datos[completitud_aparente_pct] ) / 100                // 80.8 %
+    MEASURE '_Medidas'[Completitud real %] = AVERAGE ( fact_calidad_datos[indice_completitud] ) / 100                          // 54.3 %
+
+// Esta consulta solo sirve para comprobar: al darle «Ejecutar» muestra los valores clave.
+EVALUATE
+    ROW (
+        "Activos al corte", [Activos al corte],
+        "Rotación 12 meses %", [Rotación 12 meses %],
+        "% que salió desde 2024", [% que salió desde 2024],
+        "En banca", [En banca],
+        "% en banca", [% en banca],
+        "Costo banca mes", [Costo banca mes],
+        "Habilidades en riesgo", [Habilidades en riesgo],
+        "Expedientes completos", [Expedientes completos],
+        "Equipos por recuperar", [Equipos por recuperar]
+    )

@@ -31,7 +31,8 @@ CAMPOS_PRIVADOS = [
     "inversion_equipo",
 ]
 # Columnas que no se publican en indicadores por persona (el rol rh no ve costos individuales)
-COLUMNAS_PRIVADAS_INDICADOR = {"costo_mensual", "costo_hora", "sueldo_total_integrado"}
+COLUMNAS_PRIVADAS_INDICADOR = {"costo_mensual", "costo_hora", "sueldo_total_integrado",
+                               "costo_personal_mes", "costo_horas_registradas"}
 
 TABLAS = [
     # (tabla sqlite, colección, columna llave o función)

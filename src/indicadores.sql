@@ -284,20 +284,88 @@ SELECT a.id_proyecto, strftime('%Y-%m', h.semana_inicio) AS mes,
 FROM registro_horas h JOIN asignacion_acondicionada a ON a.id_asignacion = h.id_asignacion
 GROUP BY a.id_proyecto, mes;
 
-DROP VIEW IF EXISTS v_margen_proyecto;
-CREATE VIEW v_margen_proyecto AS
-WITH ingreso AS (
-    SELECT a.id_proyecto, SUM(h.horas * t.tarifa_hora) AS ingreso_proyecto
+-- ============================================================================================
+-- Proyectos con clientes: horas (y por consultor), a cuánto se vendió, cuánto cuesta y margen.
+-- Hoy solo el costo es real; horas registradas e ingreso leen de registro_horas y
+-- tarifa_proyecto (M14) y se activan solos cuando RH capture. Las horas estimadas son
+-- capacidad comprometida (dedicación × 160 h), no horas trabajadas: se muestran rayadas.
+-- ============================================================================================
+DROP VIEW IF EXISTS v_proyecto_consultor;
+CREATE VIEW v_proyecto_consultor AS
+WITH h AS (
+    SELECT id_asignacion, SUM(horas) AS horas_registradas,
+           SUM(CASE WHEN facturable = 1 THEN horas ELSE 0 END) AS horas_facturables
+    FROM registro_horas GROUP BY id_asignacion
+), ing AS (
+    SELECT h.id_asignacion, SUM(h.horas * t.tarifa_hora) AS ingreso
     FROM registro_horas h
     JOIN asignacion_acondicionada a ON a.id_asignacion = h.id_asignacion
     JOIN tarifa_proyecto t ON t.id_proyecto = a.id_proyecto
          AND h.semana_inicio >= t.vigente_desde AND (t.vigente_hasta IS NULL OR h.semana_inicio <= t.vigente_hasta)
     WHERE h.facturable = 1
-    GROUP BY a.id_proyecto
+    GROUP BY h.id_asignacion
 )
-SELECT p.id_proyecto, p.proyecto, i.ingreso_proyecto, p.costo_personal_proyecto,
-       ROUND((i.ingreso_proyecto - p.costo_personal_proyecto) * 100.0 / NULLIF(i.ingreso_proyecto, 0), 1) AS margen_proyecto_pct
-FROM ingreso i JOIN v_proyecto p ON p.id_proyecto = i.id_proyecto;
+SELECT a.id_proyecto, a.id_asignacion, a.id_colaborador, c.nombre, c.puesto, a.rol_asignado,
+       a.fecha_inicio, a.fecha_fin, a.vigente, a.pct_dedicacion, a.pct_dedicacion_estimado, a.pct_costo,
+       ROUND(a.pct_costo * 160 / 100.0, 1) AS horas_estimadas_mes,
+       h.horas_registradas, h.horas_facturables,
+       ROUND(ing.ingreso, 2) AS ingreso_consultor,
+       a.costo_personal_mes, c.costo_hora,
+       ROUND(h.horas_registradas * c.costo_hora, 2) AS costo_horas_registradas
+FROM asignacion_acondicionada a
+JOIN colaborador_acondicionado c ON c.id_colaborador = a.id_colaborador
+LEFT JOIN h ON h.id_asignacion = a.id_asignacion
+LEFT JOIN ing ON ing.id_asignacion = a.id_asignacion
+WHERE a.vigente = 1 OR h.horas_registradas IS NOT NULL;
+
+DROP VIEW IF EXISTS v_proyecto_economia;
+CREATE VIEW v_proyecto_economia AS
+WITH x AS (
+    SELECT id_proyecto,
+           COUNT(DISTINCT CASE WHEN vigente = 1 THEN id_colaborador END) AS consultores_asignados,
+           SUM(CASE WHEN vigente = 1 AND costo_personal_mes IS NOT NULL THEN 1 ELSE 0 END) AS consultores_con_costo,
+           SUM(CASE WHEN vigente = 1 THEN pct_dedicacion_estimado ELSE 0 END) AS dedicaciones_estimadas,
+           SUM(horas_estimadas_mes) AS horas_estimadas_mes,
+           SUM(CASE WHEN costo_personal_mes IS NOT NULL THEN horas_estimadas_mes END) AS horas_estimadas_con_costo,
+           COUNT(DISTINCT CASE WHEN horas_registradas IS NOT NULL THEN id_colaborador END) AS consultores_con_horas,
+           SUM(horas_registradas) AS horas_registradas,
+           SUM(horas_facturables) AS horas_facturables,
+           SUM(CASE WHEN horas_registradas IS NOT NULL AND costo_hora IS NULL THEN 1 ELSE 0 END) AS consultores_horas_sin_costo,
+           SUM(ingreso_consultor) AS ingreso_proyecto,
+           SUM(costo_personal_mes) AS costo_personal_mes,
+           SUM(costo_horas_registradas) AS costo_horas_registradas
+    FROM v_proyecto_consultor GROUP BY id_proyecto
+)
+SELECT p.id_proyecto, p.proyecto, cl.id_cliente, cl.cliente, p.estatus_proyecto, p.fecha_inicio, p.fecha_fin,
+       COALESCE(x.consultores_asignados, 0) AS consultores_asignados,
+       COALESCE(x.consultores_con_costo, 0) AS consultores_con_costo,
+       COALESCE(x.dedicaciones_estimadas, 0) AS dedicaciones_estimadas,
+       ROUND(x.horas_estimadas_mes, 1) AS horas_estimadas_mes,
+       ROUND(x.horas_estimadas_mes / NULLIF(x.consultores_asignados, 0), 1) AS horas_estimadas_por_consultor,
+       COALESCE(x.consultores_con_horas, 0) AS consultores_con_horas,
+       x.horas_registradas, x.horas_facturables,
+       ROUND(x.horas_registradas / NULLIF(x.consultores_con_horas, 0), 1) AS horas_por_consultor,
+       ROUND(x.ingreso_proyecto, 2) AS ingreso_proyecto,
+       ROUND(x.costo_personal_mes, 2) AS costo_personal_mes,
+       ROUND(x.costo_personal_mes / NULLIF(x.horas_estimadas_con_costo, 0), 2) AS costo_hora_equipo,
+       ROUND(x.costo_horas_registradas, 2) AS costo_horas_registradas,
+       COALESCE(x.consultores_horas_sin_costo, 0) AS consultores_horas_sin_costo,
+       CASE WHEN COALESCE(x.consultores_horas_sin_costo, 0) = 0 THEN
+            ROUND((x.ingreso_proyecto - x.costo_horas_registradas) * 100.0 / NULLIF(x.ingreso_proyecto, 0), 1)
+       END AS margen_proyecto_pct
+FROM proyecto_acondicionado p
+JOIN cliente_acondicionado cl ON cl.id_cliente = p.id_cliente
+LEFT JOIN x ON x.id_proyecto = p.id_proyecto
+ORDER BY consultores_asignados DESC, cl.cliente;
+
+-- Margen sobre las mismas horas: ingreso (horas facturables × tarifa) contra el costo de
+-- todas las horas registradas (horas × costo_hora). Antes comparaba ingreso acumulado contra
+-- costo de un mes; ahora ambos lados miden el mismo periodo.
+DROP VIEW IF EXISTS v_margen_proyecto;
+CREATE VIEW v_margen_proyecto AS
+SELECT id_proyecto, proyecto, cliente, horas_registradas, horas_facturables, ingreso_proyecto,
+       costo_horas_registradas, margen_proyecto_pct
+FROM v_proyecto_economia WHERE ingreso_proyecto IS NOT NULL;
 
 DROP VIEW IF EXISTS v_certificacion_vigencia;
 CREATE VIEW v_certificacion_vigencia AS
